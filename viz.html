@@ -25,7 +25,7 @@ h1, h3 {
 
 /* Only highlight districts that have data */
 .feature:not(.q-none):hover {
-    fill: #408070; /* Or use filter: brightness(0.85); to darken the district's actual color */
+    fill: #ff3e0e; /* Or use filter: brightness(0.85); to darken the district's actual color */
 }
 
 /* Ignore mouse hover/clicks completely on no-data districts */
@@ -35,14 +35,29 @@ h1, h3 {
     cursor: default;
 }
 
+#trashDropdown {
+    width: 90px;
+    height: 25px;
+    font-size: 14px;
+    background-color: rgb(225, 227, 228);
+    border-radius: 8px;
+    border-color: #ffffff;
+    padding: 1px 2px 1px 2px;
+}
+
+#monthSlider {
+    --slider-color: #22c55e;
+    accent-color: var(--slider-color);
+}
+
 /* Trash Color scale */
 .q-none { fill: rgb(241, 241, 234); }
 .trash-q-50  { fill: rgb(251, 231, 211); }
 .trash-q0-10  { fill: rgb(251, 221, 190); }
 .trash-q1-10  { fill: rgb(250, 197, 144); }
 .trash-q2-10  { fill: rgb(240, 174, 107); }
-.trash-q3-10  { fill: rgb(212, 145, 78); }
-.trash-q4-10  { fill: rgb(201, 132, 62); }
+.trash-q3-10  { fill: rgb(222, 145, 78); }
+.trash-q4-10  { fill: rgb(205, 132, 62); }
 .trash-q5-10  { fill: rgb(191, 107, 23); }
 .trash-q6-10  { fill: rgb(174, 87, 0); }
 .trash-q7-10  { fill: rgb(119, 59, 0); }
@@ -54,7 +69,7 @@ h1, h3 {
 .recycle-q1-10  { fill: rgb(180, 215, 255); }
 .recycle-q2-10  { fill: rgb(145, 197, 255); }
 .recycle-q3-10  { fill: rgb(128, 187, 255); }
-.recycle-q4-10  { fill: rgb(109, 177, 255); }
+.recycle-q4-10  { fill: rgb(90, 177, 255); }
 .recycle-q5-10  { fill: rgb(56, 146, 248); }
 .recycle-q6-10  { fill: rgb(17, 112, 221); }
 .recycle-q7-10  { fill: rgb(12, 100, 202); }
@@ -63,22 +78,18 @@ h1, h3 {
 .recycle-q-50  { fill: rgb(0, 44, 94); }
 
 /* Compost Color scale */
-.compost-q0-10  { fill: rgb(224, 255, 209); }
-.compost-q1-10  { fill: rgb(208, 255, 184); }
-.compost-q2-10  { fill: rgb(190, 255, 158); }
-.compost-q3-10  { fill: rgb(154, 233, 114); }
-.compost-q4-10  { fill: rgb(125, 212, 81); }
-.compost-q5-10  { fill: rgb(112, 202, 68); }
-.compost-q6-10  { fill: rgb(95, 187, 49); }
-.compost-q7-10  { fill: rgb(83, 179, 34); }
-.compost-q8-10  { fill: rgb(60, 150, 15); }
-.compost-q9-10  { fill: rgb(41, 123, 0); }
-.compost-q-50  { fill: rgb(23, 70, 0); }
+.compost-q0-4  { fill: rgb(144, 230, 121); }
+.compost-q1-4  { fill: rgb(101, 205, 72); }
+.compost-q2-4  { fill: rgb(57, 159, 28); }
+.compost-q3-4  { fill: rgb(24, 99, 3); }
+.compost-q-20  { fill: rgb(16, 72, 0); }
 </style>
 </head>
 <body>
 
-<h1></h1><br>
+<h1></h1>
+<p></p>
+<br>
 <div class="display">
     <select id="trashDropdown">
         <option value="trash">Trash</option>
@@ -86,6 +97,7 @@ h1, h3 {
         <option value="compost">Compost</option>
     </select>
 </div>
+
 <h3></h3><br>
 
 <div class="main-container">
@@ -111,6 +123,8 @@ var rateById = new Map();
 
 d3.select("h1").text("NYC trash 🐀");
 
+d3.select("p").text("Use the dropdown to view percentage of trash/recycle/compost of total monthly waste output (tons) for each community district. Click on a district to view more.");
+
 const width = 800;
 const height = 500;
 
@@ -128,7 +142,7 @@ const recycle_quantize = d3.scaleQuantize()
 
 const compost_quantize = d3.scaleQuantize()
     .domain([0, 0.2])
-    .range(d3.range(10).map(i => "compost" + "-q" + i + "-10"));
+    .range(d3.range(4).map(i => "compost" + "-q" + i + "-4"));
 
 
 // Load GeoJSON (and CSV if it exists)
@@ -163,6 +177,8 @@ Promise.all([
     .attr("min", 0)
     .attr("max", lastIndex)
     .attr("value", lastIndex); // Start at the most recent month
+
+    updateSlider("trash");
 
 
     // Draw initial map
@@ -209,6 +225,7 @@ function ready(geoData, initialMonth) {
     // Apply colors for the starting month
     updateMap(initialMonth, "trash");
     updateLegend("trash");
+    updateSlider("trash");
 
     // trash dropdown listener
     d3.select("#trashDropdown").on("change", function() {
@@ -218,6 +235,7 @@ function ready(geoData, initialMonth) {
 
         updateMap(currentMonth, trashType);
         updateLegend(trashType);
+        updateSlider(trashType);
     });
 
     
@@ -256,7 +274,7 @@ function updateMap(selectedMonth, trashType) {
             }
             else if (trashType === "compost") {
                 const val = rates? rates[2] : NaN;
-                const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val > 0.2 ? "compost-q-50" : compost_quantize(val));
+                const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val > 0.2 ? "compost-q-20" : compost_quantize(val));
                 return "feature " + colorClass;
             }
             // const colorClass = (val === undefined || isNaN(val)) ? "q-none" : quantize(val);
@@ -271,16 +289,16 @@ function updateLegend(trashType) {
             categories: [
                 { label: "None", class: "q-none" },
                 { label: "<50%", class: "trash-q-50" },
-                { label: "50-55%", val: 0.5 },
-                { label: "55-60%", val: 0.55 },
-                { label: "60-65%", val: 0.6 },
-                { label: "65-70%", val: 0.65 },
-                { label: "70-75%", val: 0.7 },
-                { label: "75-80%", val: 0.75 },
-                { label: "80-85%", val: 0.8 },
-                { label: "85-90%", val: 0.85 },
-                { label: "90-95%", val: 0.9 },
-                { label: "95-100%", val: 0.95 }
+                { label: "50-55%", val: 0.51 },
+                { label: "55-60%", val: 0.56 },
+                { label: "60-65%", val: 0.61 },
+                { label: "65-70%", val: 0.66 },
+                { label: "70-75%", val: 0.71 },
+                { label: "75-80%", val: 0.76 },
+                { label: "80-85%", val: 0.81 },
+                { label: "85-90%", val: 0.86 },
+                { label: "90-95%", val: 0.91 },
+                { label: "95-100%", val: 0.96 }
             ]
         },
         recycle: {
@@ -304,17 +322,11 @@ function updateLegend(trashType) {
             scale: compost_quantize,
             categories: [
                 { label: "None", class: "q-none" },
-                { label: "0-2%", val: 0 },
-                { label: "2-4%", val: 0.02 },
-                { label: "4-6%", val: 0.04 },
-                { label: "6-8%", val: 0.06 },
-                { label: "8-10%", val: 0.08 },
-                { label: "10-12%", val: 0.1 },
-                { label: "12-14%", val: 0.12 },
-                { label: "14-16%", val: 0.14 },
-                { label: "16-18%", val: 0.16 },
-                { label: "18-20%", val: 0.18 },
-                { label: ">20%", class: "compost-q-50" }
+                { label: "0-5%", val: 0 },
+                { label: "5-10%", val: 0.06 },
+                { label: "10-15%", val: 0.12 },
+                { label: "15-20%", val: 0.18 },
+                { label: ">20%", class: "compost-q-20" }
             ]
         }
     };
@@ -348,6 +360,22 @@ function updateLegend(trashType) {
 
     legendItems.select("text")
         .text(d => d.label);
+}
+
+function updateSlider(trashType) {
+    const slider = d3.select("#monthSlider");
+
+    let color = '#2ecc71';
+    
+    if (trashType === "trash") {
+        color = d3.rgb(191, 107, 23); 
+    } else if (trashType === "recycle") {
+        color = d3.rgb(56, 146, 248);
+    } else {
+        color = d3.rgb(57, 159, 28);
+    }
+
+    slider.style('--slider-color', color.toString());
 }
 
 
