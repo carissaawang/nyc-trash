@@ -45,9 +45,37 @@ h1, h3 {
     padding: 1px 2px 1px 2px;
 }
 
-#monthSlider {
+/* #monthSlider {
     --slider-color: #22c55e;
     accent-color: var(--slider-color);
+} */
+#monthSlider {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+
+#monthSlider::-webkit-slider-runnable-track {
+    height: 6px;
+    background: linear-gradient(
+        to right,
+        var(--slider-color) var(--slider-progress),
+        #d1d5db var(--slider-progress)
+    );
+    border-radius: 5px;
+}
+
+#monthSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--slider-color);
+    margin-top: -5px;
+    border: none;
 }
 
 /* Trash Color scale */
@@ -189,6 +217,7 @@ Promise.all([
         const selectedMonth = months[+this.value];
         const trashType = d3.select("#trashDropdown").property("value");
         updateMap(selectedMonth, trashType);
+        updateSlider(trashType);
     });
 
     console.log("CSV columns:", Object.keys(data[0]));
@@ -220,7 +249,8 @@ function ready(geoData, initialMonth) {
         .data(geoData.features)
         .join("path")
         .attr("class", "feature q-none")
-        .attr("d", pathGenerator);
+        .attr("d", pathGenerator)
+        .append("title");
 
     // Apply colors for the starting month
     updateMap(initialMonth, "trash");
@@ -279,6 +309,34 @@ function updateMap(selectedMonth, trashType) {
             }
             // const colorClass = (val === undefined || isNaN(val)) ? "q-none" : quantize(val);
             // return "feature " + colorClass;
+        })
+        .each(function(d) {
+            const cd = getGeoJsonBoroCd(d);
+            const rates = monthRates.get(cd);
+
+            const index = trashType === "trash" ? 0 :
+                        trashType === "recycle" ? 1 : 2;
+
+            const val = rates ? rates[index] : NaN;
+
+            const boroughNames = {
+                1: "Manhattan",
+                2: "Bronx",
+                3: "Brooklyn",
+                4: "Queens",
+                5: "Staten Island"
+            };
+
+            const borough = boroughNames[cd[0]];
+            const district = cd.substring(1);
+
+            const name = `${borough} Community District ${district}`;
+
+            const tooltip = Number.isFinite(val)
+                ? `${name}\n${trashType}: ${(val * 100).toFixed(1)}%`
+                : `${name}\nNo data`;
+
+            d3.select(this).select("title").text(tooltip);
         });
 }
 
@@ -376,6 +434,14 @@ function updateSlider(trashType) {
     }
 
     slider.style('--slider-color', color.toString());
+
+    const min = +slider.attr("min");
+    const max = +slider.attr("max");
+    const value = +slider.property("value");
+
+    const progress = ((value - min) / (max - min)) * 100;
+
+    slider.style("--slider-progress", progress + "%");
 }
 
 
