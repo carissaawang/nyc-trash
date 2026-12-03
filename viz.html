@@ -31,7 +31,7 @@ h1, h3 {
 /* Ignore mouse hover/clicks completely on no-data districts */
 .q-none {
     fill: rgb(241, 241, 234);
-    pointer-events: none;
+    /* pointer-events: none; */
     cursor: default;
 }
 
@@ -76,6 +76,16 @@ h1, h3 {
     background: var(--slider-color);
     margin-top: -5px;
     border: none;
+}
+
+#visualizations {
+    display: flex;
+    align-items: flex-start;
+    gap: 30px;
+}
+
+.feature.selected {
+    fill: red !important;
 }
 
 /* Trash Color scale */
@@ -126,10 +136,13 @@ h1, h3 {
 
 <h3></h3><br>
 
-<div class="main-container">
+<div id="visualizations">
     
 
     <svg id="map" width="800" height="500"></svg>
+
+    <div id="barChart"></div>
+</div>
 
     <div class="controls" style="margin-bottom: 12px; display: flex; align-items: center; gap: 12px;">
     <label for="monthSlider"><strong>1991</strong></label>
@@ -138,7 +151,7 @@ h1, h3 {
     <!-- <label for="monthSlider"><strong>2026</strong></label> -->
 </div>
 </div>
-</div>
+
 
 <script src="js/d3.v7.min.js"></script>
 <script src="js/topojson.v1.min.js"></script>
@@ -146,6 +159,8 @@ h1, h3 {
 
 <script>
 var rateById = new Map();
+
+let selectedDistrict = null;
 
 d3.select("h1").text("NYC trash 🐀");
 
@@ -220,6 +235,9 @@ Promise.all([
         const trashType = d3.select("#trashDropdown").property("value");
         updateMap(selectedMonth, trashType);
         updateSlider(trashType);
+        if (selectedDistrict) {
+            drawBar(selectedDistrict, selectedMonth);
+        }
     });
 
     console.log("CSV columns:", Object.keys(data[0]));
@@ -253,7 +271,30 @@ function ready(geoData, initialMonth) {
         .attr("class", "feature q-none")
         .attr("d", pathGenerator)
         .append("title");
+    svg.selectAll("path")
+        .on("click", function(event, d) {
+            const cd = getGeoJsonBoroCd(d);
 
+            if (d3.select(this).classed("q-none") && selectedDistrict !== cd) {
+                return;
+            }
+
+            if (selectedDistrict === cd) {
+                selectedDistrict = null;
+                svg.selectAll(".feature").classed("selected", false);
+                d3.select("#barChart").selectAll("*").remove();
+            } else {
+                selectedDistrict = cd;
+
+                svg.selectAll(".feature")
+                    .classed("selected", d => getGeoJsonBoroCd(d) === cd);
+
+                const currentIndex = +d3.select("#monthSlider").property("value");
+                const months = Array.from(ratesByMonth.keys()).sort();
+
+                drawBar(cd, months[currentIndex]);
+            }
+        });
     // Apply colors for the starting month
     updateMap(initialMonth, "trash");
     updateLegend("trash");
@@ -268,6 +309,9 @@ function ready(geoData, initialMonth) {
         updateMap(currentMonth, trashType);
         updateLegend(trashType);
         updateSlider(trashType);
+        if (selectedDistrict) {
+            drawBar(selectedDistrict, currentMonth);
+        }
     });
 
     
@@ -297,17 +341,17 @@ function updateMap(selectedMonth, trashType) {
             if (trashType === "trash") {
                 const val = rates? rates[0] : NaN;
                 const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val < 0.5 ? "trash-q-50" : trash_quantize(val));
-                return "feature " + colorClass;
+                return "feature " + colorClass + (cd === selectedDistrict ? " selected" : "");
             }
             else if (trashType === "recycle") {
                 const val = rates? rates[1] : NaN;
                 const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val > 0.4 ? "recycle-q-40" : recycle_quantize(val));
-                return "feature " + colorClass;
+                return "feature " + colorClass + (cd === selectedDistrict ? " selected" : "");
             }
             else if (trashType === "compost") {
                 const val = rates? rates[2] : NaN;
                 const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val > 0.2 ? "compost-q-20" : compost_quantize(val));
-                return "feature " + colorClass;
+                return "feature " + colorClass + (cd === selectedDistrict ? " selected" : "");
             }
             // const colorClass = (val === undefined || isNaN(val)) ? "q-none" : quantize(val);
             // return "feature " + colorClass;
@@ -449,10 +493,74 @@ function drawTrend (borocd, trashType) {
     return;
 }
 
-function drawBar (borocd, selectedMonth) {
-    // draw bar chart of trash, recycle, organics - squaby
-    return;
+function drawBar(borocd, selectedMonth) {
+    const rates = ratesByMonth.get(selectedMonth)?.get(borocd);
+    if (!rates) {
+        d3.select("#barChart").selectAll("*").remove();
+        return;
+    }
+
+    const boroughNames = {
+        1: "Manhattan",
+        2: "Bronx",
+        3: "Brooklyn",
+        4: "Queens",
+        5: "Staten Island"
+    };
+
+    const borough = boroughNames[borocd[0]];
+    const district = borocd.substring(1);
+
+    const data = [
+        { type: "Trash", value: rates[0], color: "rgb(191, 107, 23)" },
+        { type: "Recycle", value: rates[1], color: "rgb(70, 152, 247)" },
+        { type: "Compost", value: rates[2], color: "rgb(57, 159, 28)" }
+    ];
+
+    const width = 400, height = 250;
+    const margin = { top: 30, right: 20, bottom: 40, left: 50 };
+
+    d3.select("#barChart").selectAll("*").remove();
+
+    const chart = d3.select("#barChart")
+        .append("svg")
+        .attr("width", width)
+        .attr("height", height);
+
+    const x = d3.scaleBand()
+        .domain(data.map(d => d.type))
+        .range([margin.left, width - margin.right])
+        .padding(0.3);
+
+    const y = d3.scaleLinear()
+        .domain([0, 1])
+        .range([height - margin.bottom, margin.top]);
+
+    chart.append("g")
+        .attr("transform", `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x));
+
+    chart.append("g")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).tickFormat(d3.format(".0%")));
+
+    chart.selectAll("rect")
+        .data(data)
+        .join("rect")
+        .attr("x", d => x(d.type))
+        .attr("y", d => y(d.value))
+        .attr("width", x.bandwidth())
+        .attr("height", d => y(0) - y(d.value))
+        .attr("fill", d => d.color);
+    chart.append("text")
+        .attr("x", width / 2)
+        .attr("y", 20)
+        .attr("text-anchor", "middle")
+        .style("font-size", "16px")
+        .style("font-weight", "bold")
+        .text(`${borough} Community District ${district}`);
 }
+
 
 
 
