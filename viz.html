@@ -93,20 +93,18 @@ h1, h3 {
 .trash-q9-10  { fill: rgb(54, 27, 0); }
 
 /* Recycle Color scale */
-.recycle-q0-10  { fill: rgb(223, 238, 255); }
-.recycle-q1-10  { fill: rgb(180, 215, 255); }
-.recycle-q2-10  { fill: rgb(145, 197, 255); }
-.recycle-q3-10  { fill: rgb(128, 187, 255); }
-.recycle-q4-10  { fill: rgb(90, 177, 255); }
-.recycle-q5-10  { fill: rgb(56, 146, 248); }
-.recycle-q6-10  { fill: rgb(17, 112, 221); }
-.recycle-q7-10  { fill: rgb(12, 100, 202); }
-.recycle-q8-10  { fill: rgb(1, 73, 155); }
-.recycle-q9-10  { fill: rgb(2, 65, 138); }
-.recycle-q-50  { fill: rgb(0, 44, 94); }
+.recycle-q0-8  { fill: rgb(223, 238, 255); }
+.recycle-q1-8  { fill: rgb(190, 218, 250); }
+.recycle-q2-8  { fill: rgb(154, 199, 251); }
+.recycle-q3-8  { fill: rgb(115, 179, 251); }
+.recycle-q4-8  { fill: rgb(70, 152, 247); }
+.recycle-q5-8  { fill: rgb(32, 125, 232); }
+.recycle-q6-8  { fill: rgb(11, 91, 183); }
+.recycle-q7-8  { fill: rgb(5, 59, 121); }
+.recycle-q-40  { fill: rgb(0, 44, 94); }
 
 /* Compost Color scale */
-.compost-q0-4  { fill: rgb(144, 230, 121); }
+.compost-q0-4  { fill: rgb(154, 219, 136); }
 .compost-q1-4  { fill: rgb(101, 205, 72); }
 .compost-q2-4  { fill: rgb(57, 159, 28); }
 .compost-q3-4  { fill: rgb(24, 99, 3); }
@@ -165,8 +163,8 @@ const trash_quantize = d3.scaleQuantize()
     .range(d3.range(10).map(i => "trash" + "-q" + i + "-10"));
 
 const recycle_quantize = d3.scaleQuantize()
-    .domain([0, 0.5])
-    .range(d3.range(10).map(i => "recycle" + "-q" + i + "-10"));    
+    .domain([0, 0.4])
+    .range(d3.range(8).map(i => "recycle" + "-q" + i + "-8"));    
 
 const compost_quantize = d3.scaleQuantize()
     .domain([0, 0.2])
@@ -192,7 +190,11 @@ Promise.all([
             const org = d3.sum(rows, r => +r.RESORGANICSTONS || 0);
             const xmas = d3.sum(rows, r => +r.XMASTREETONS || 0);
             const total = trash + paper + mgp + xmas;
-            return [trash/total, (paper+mgp)/total, org/total, xmas/total];
+
+            const trash_rate = trash === 0 ? NaN : trash/total;
+            const rec_rate = (paper === 0 && mgp === 0) ? NaN : (paper+mgp)/total;
+            const org_rate = org === 0 ? NaN : org/total;
+            return [trash_rate, rec_rate, org_rate, xmas/total];
         },
         r => String(r.MONTH).trim(), // Outer key: Month
         r => String(r.BOROUGH_ID).trim() + String(r.COMMUNITYDISTRICT).trim().padStart(2, "0") // Inner key: BoroCD
@@ -299,7 +301,7 @@ function updateMap(selectedMonth, trashType) {
             }
             else if (trashType === "recycle") {
                 const val = rates? rates[1] : NaN;
-                const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val > 0.5 ? "recycle-q-50" : recycle_quantize(val));
+                const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val > 0.4 ? "recycle-q-40" : recycle_quantize(val));
                 return "feature " + colorClass;
             }
             else if (trashType === "compost") {
@@ -364,16 +366,14 @@ function updateLegend(trashType) {
             categories: [
                 { label: "None", class: "q-none" },
                 { label: "0-5%", val: 0 },
-                { label: "5-10%", val: 0.05 },
-                { label: "10-15%", val: 0.1 },
-                { label: "15-20%", val: 0.15 },
-                { label: "20-25%", val: 0.2 },
-                { label: "25-30%", val: 0.25 },
-                { label: "30-35%", val: 0.3 },
-                { label: "35-40%", val: 0.35 },
-                { label: "40-45%", val: 0.4 },
-                { label: "45-50%", val: 0.45 },
-                { label: ">50%", class: "recycle-q-50" }
+                { label: "5-10%", val: 0.06 },
+                { label: "10-15%", val: 0.11 },
+                { label: "15-20%", val: 0.16 },
+                { label: "20-25%", val: 0.21 },
+                { label: "25-30%", val: 0.26 },
+                { label: "30-35%", val: 0.31 },
+                { label: "35-40%", val: 0.36 },
+                { label: ">40%", class: "recycle-q-40" }
             ]
         },
         compost: {
@@ -428,7 +428,7 @@ function updateSlider(trashType) {
     if (trashType === "trash") {
         color = d3.rgb(191, 107, 23); 
     } else if (trashType === "recycle") {
-        color = d3.rgb(56, 146, 248);
+        color = d3.rgb(70, 152, 247); 
     } else {
         color = d3.rgb(57, 159, 28);
     }
@@ -443,6 +443,18 @@ function updateSlider(trashType) {
 
     slider.style("--slider-progress", progress + "%");
 }
+
+function drawTrend (borocd, trashType) {
+    // draw timeline trend of selected trashtype - squarissa
+    return;
+}
+
+function drawBar (borocd, selectedMonth) {
+    // draw bar chart of trash, recycle, organics - squaby
+    return;
+}
+
+
 
 
 </script>
