@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+body {
+  margin: 0 auto;
+  padding: 30px 40px;
+  max-width: 1400px;
+  /* background: #f7f8f9; */
+  color: #1f2937;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+h1 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 8px;
+}
+
+p {
+  color: #6b7280;
+  max-width: 720px;
+  line-height: 1.5;
+  margin: 0 0 18px;
+}
+
+/* Big date above the map */
+h3 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 18px 0 6px;
+}
+
+.feature {
+    stroke: #ffffff;
+    stroke-width: 1px;
+    cursor: pointer;
+}
+
+/* Only outline districts that have data */
+.feature:not(.q-none):hover {
+    stroke: #6b7280;
+    stroke-width: 2px;
+}
+
+/* Selected district: thick gray outline, keeps its data color */
+.feature.selected {
+    stroke: #374151;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
+}
+
+.q-none {
+    fill: rgb(241, 241, 234);
+    cursor: default;
+}
+
+#trashDropdown {
+    width: 100px;
+    height: 28px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #1f2937;
+    background-color: #ffffff;
+    border-radius: 6px;
+    border: 1px solid #d1d5db;
+    padding: 1px 4px;
+}
+
+#monthSlider {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+#monthSlider::-webkit-slider-runnable-track {
+    height: 6px;
+    background: linear-gradient(
+        to right,
+        var(--slider-color) var(--slider-progress),
+        #d1d5db var(--slider-progress)
+    );
+    border-radius: 5px;
+}
+
+#monthSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--slider-color);
+    margin-top: -5px;
+    border: none;
+}
+
+#prevMonth, #nextMonth {
+    cursor: pointer;
+    padding: 5px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    color: #1f2937;
+    border-radius: 6px;
+    border: 1px solid #d1d5db;
+    background-color: #ffffff;
+}
+
+.range-label {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+#visualizations {
+    display: flex;
+    align-items: flex-start;
+    gap: 30px;
+}
+
+.toggle-btn {
+    border: none;
+    background: transparent;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-family: inherit;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #374151;
+}
+
+.toggle-btn.active {
+    background: #ffffff;
+    font-weight: bold;
+    color: #111827;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+/* Side panel */
+#sidePanel {
+    width: 440px;
+    box-sizing: border-box;
+    padding: 20px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    min-height: 560px;
+}
+
+#sidePanel h4 {
+    margin: 0 0 14px;
+    font-size: 16px;
+    color: #111827;
+}
+
+.panel-title {
+    font-size: 13px;
+    font-weight: bold;
+}
+
+#panelEmpty {
+    color: #6b7280;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#panelEmpty p {
+    margin: 0 0 18px;
+}
+
+#panelEmpty svg {
+    display: block;
+    margin: 8px 0 20px;
+}
+
+/* Trash Color scale */
+.q-none { fill: rgb(241, 241, 234); }
+.trash-q-50  { fill: rgb(251, 231, 211); }
+.trash-q0-10  { fill: rgb(251, 221, 190); }
+.trash-q1-10  { fill: rgb(250, 197, 144); }
+.trash-q2-10  { fill: rgb(240, 174, 107); }
+.trash-q3-10  { fill: rgb(222, 145, 78); }
+.trash-q4-10  { fill: rgb(205, 132, 62); }
+.trash-q5-10  { fill: rgb(191, 107, 23); }
+.trash-q6-10  { fill: rgb(174, 87, 0); }
+.trash-q7-10  { fill: rgb(119, 59, 0); }
+.trash-q8-10  { fill: rgb(89, 45, 0); }
+.trash-q9-10  { fill: rgb(54, 27, 0); }
+
+/* Recycle Color scale */
+.recycle-q0-8  { fill: rgb(223, 238, 255); }
+.recycle-q1-8  { fill: rgb(190, 218, 250); }
+.recycle-q2-8  { fill: rgb(154, 199, 251); }
+.recycle-q3-8  { fill: rgb(115, 179, 251); }
+.recycle-q4-8  { fill: rgb(70, 152, 247); }
+.recycle-q5-8  { fill: rgb(32, 125, 232); }
+.recycle-q6-8  { fill: rgb(11, 91, 183); }
+.recycle-q7-8  { fill: rgb(5, 59, 121); }
+.recycle-q-40  { fill: rgb(0, 44, 94); }
+
+/* Compost Color scale */
+.compost-q0-4  { fill: rgb(154, 219, 136); }
+.compost-q1-4  { fill: rgb(101, 205, 72); }
+.compost-q2-4  { fill: rgb(57, 159, 28); }
+.compost-q3-4  { fill: rgb(24, 99, 3); }
+.compost-q-20  { fill: rgb(16, 72, 0); }
+</style>
+</head>
+<body>
+
+<h1></h1>
+<p></p>
+<div class="display">
+    <select id="trashDropdown">
+        <option value="trash">Trash</option>
+        <option value="recycle">Recycle</option>
+        <option value="compost">Compost</option>
+    </select>
+</div>
+
+<div id="visualizations">
+
+    <div id="mapColumn">
+        <h3></h3>
+        <svg id="map" width="1000" height="800"></svg>
+    </div>
+
+    <div id="sidePanel">
+        <h4 id="borocd">District details</h4>
+
+        <!-- Shown until a district is clicked -->
+        <div id="panelEmpty">
+            <p>Click a district on the map to see how its waste mix has changed over time and how this month breaks down.</p>
+
+            <span class="panel-title">Share over time</span>
+            <svg width="400" height="140">
+                <line x1="40" y1="10" x2="40" y2="120" stroke="#d1d5db"/>
+                <line x1="40" y1="120" x2="390" y2="120" stroke="#d1d5db"/>
+                <path d="M40 95 C90 40, 130 105, 180 65 S280 30, 390 75"
+                      fill="none" stroke="#d1d5db" stroke-width="2" stroke-dasharray="5,4"/>
+            </svg>
+
+            <span class="panel-title">Waste composition</span>
+            <svg width="400" height="140">
+                <line x1="40" y1="10" x2="40" y2="120" stroke="#d1d5db"/>
+                <line x1="40" y1="120" x2="390" y2="120" stroke="#d1d5db"/>
+                <rect x="80" y="30" width="70" height="90" fill="#e5e7eb"/>
+                <rect x="180" y="85" width="70" height="35" fill="#e5e7eb"/>
+                <rect x="280" y="105" width="70" height="15" fill="#e5e7eb"/>
+            </svg>
+        </div>
+
+        <!-- Real charts, shown after a click -->
+        <div id="panelContent" style="display: none;">
+            <div id="trendWrapper" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <span id="trendTitle" class="panel-title"></span>
+                    <div id="trendToggle" style="display: inline-flex; background: #e5e7eb; border-radius: 6px; padding: 2px;">
+                        <button type="button" data-mode="all" class="toggle-btn active">All Years</button>
+                        <button type="button" data-mode="3yr" class="toggle-btn">3-Yr Window</button>
+                    </div>
+                </div>
+                <div id="trendChart"></div>
+            </div>
+            <div style="margin-top: 16px;">
+                <span id="barTitle" class="panel-title"></span>
+                <div id="barChart"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="controls" style="margin-top: 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px;">
+    <span id="startLabel" class="range-label"></span>
+
+    <button id="prevMonth">Previous</button>
+
+    <input type="range" id="monthSlider" min="0" max="0" step="1" value="0"
+        style="width: 500px; cursor: pointer;">
+
+    <button id="nextMonth">Next</button>
+
+    <span id="endLabel" class="range-label"></span>
+</div>
+
+<script src="js/d3.v7.min.js"></script>
+<script src="js/topojson.v1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+
+<script>
+var rateById = new Map();
+
+let selectedDistrict = null;
+let trendWindowMode = "all"; // "all"
+
+d3.select("h1").text("NYC trash 🐀");
+
+d3.select("p").text("Use the dropdown to view percentage of trash/recycle/compost of total monthly waste output (tons) for each community district. Click on a district to view more.");
+
+const width = 800;
+const height = 620;
+
+const svg = d3.select("#map")
+    .attr("width", width)
+    .attr("height", height);
+
+const trash_quantize = d3.scaleQuantize()
+    .domain([0.5, 1])
+    .range(d3.range(10).map(i => "trash" + "-q" + i + "-10"));
+
+const recycle_quantize = d3.scaleQuantize()
+    .domain([0, 0.4])
+    .range(d3.range(8).map(i => "recycle" + "-q" + i + "-8"));
+
+const compost_quantize = d3.scaleQuantize()
+    .domain([0, 0.2])
+    .range(d3.range(4).map(i => "compost" + "-q" + i + "-4"));
+
+// Date helpers (assumes month strings look like 2024-03 or 2024/03, year first)
+const longMonth = d3.timeFormat("%B %Y");
+const shortMonth = d3.timeFormat("%b %Y");
+
+function parseMonthStr(str) {
+    const parts = String(str).split(/[^0-9]+/).filter(Boolean);
+    return parts.length >= 2 ? new Date(+parts[0], +parts[1] - 1, 1) : null;
+}
+
+function formatMonth(str, fmt) {
+    const d = parseMonthStr(str);
+    return d ? (fmt || longMonth)(d) : str;
+}
+
+// Load GeoJSON (and CSV if it exists)
+let ratesByMonth = new Map(); // Structure: Map<Month, Map<BoroCD, TrashRate>>
+
+Promise.all([
+    d3.json("js/nyc.geojson"),
+    d3.csv("data.csv")
+]).then(function([nyc, data]) {
+    // Nested rollup: First by Month, then by 3-digit BoroCD
+    ratesByMonth = d3.rollup(
+        data,
+        rows => {
+            const trash = d3.sum(rows, r => +r.REFUSETONSCOLLECTED || 0);
+            const paper = d3.sum(rows, r => +r.PAPERTONSCOLLECTED || 0);
+            const mgp   = d3.sum(rows, r => +r.MGPTONSCOLLECTED || 0);
+            const org = d3.sum(rows, r => +r.RESORGANICSTONS || 0);
+            const xmas = d3.sum(rows, r => +r.XMASTREETONS || 0);
+            const total = trash + paper + mgp + xmas;
+
+            const trash_rate = trash === 0 ? NaN : trash/total;
+            const rec_rate = (paper === 0 && mgp === 0) ? NaN : (paper+mgp)/total;
+            const org_rate = org === 0 ? NaN : org/total;
+            return [trash_rate, rec_rate, org_rate, xmas/total];
+        },
+        r => String(r.MONTH).trim(), // Outer key: Month
+        r => String(r.BOROUGH_ID).trim() + String(r.COMMUNITYDISTRICT).trim().padStart(2, "0") // Inner key: BoroCD
+    );
+
+    const months = Array.from(ratesByMonth.keys()).sort();
+    const lastIndex = months.length - 1;
+
+    d3.select("#startLabel").text(formatMonth(months[0], shortMonth));
+    d3.select("#endLabel").text(formatMonth(months[lastIndex], shortMonth));
+
+    const slider = d3.select("#monthSlider")
+        .attr("min", 0)
+        .attr("max", lastIndex)
+        .attr("value", lastIndex); // Start at the most recent month
+
+    updateSlider("trash");
+
+    // Draw initial map
+    ready(nyc, months[lastIndex]);
+
+    // Update live as the user drags the slider
+    slider.on("input", function() {
+        const selectedMonth = months[+this.value];
+        const trashType = d3.select("#trashDropdown").property("value");
+        updateMap(selectedMonth, trashType);
+        updateSlider(trashType);
+        if (selectedDistrict) {
+            drawBar(selectedDistrict, selectedMonth);
+            drawTrend(selectedDistrict, trashType, selectedMonth);
+        }
+    });
+
+    function changeMonth(step) {
+        let index = +slider.property("value");
+        index = Math.max(0, Math.min(lastIndex, index + step));
+
+        slider.property("value", index);
+
+        const selectedMonth = months[index];
+        const trashType = d3.select("#trashDropdown").property("value");
+
+        updateMap(selectedMonth, trashType);
+        updateSlider(trashType);
+
+        if (selectedDistrict) {
+            drawBar(selectedDistrict, selectedMonth);
+            drawTrend(selectedDistrict, trashType, selectedMonth);
+        }
+    }
+
+    d3.select("#prevMonth").on("click", function() {
+        changeMonth(-1);
+    });
+
+    d3.select("#nextMonth").on("click", function() {
+        changeMonth(1);
+    });
+
+    console.log("CSV columns:", Object.keys(data[0]));
+    console.log("First CSV row:", data[0]);
+    console.log("First GeoJSON feature properties:", nyc.features[0].properties);
+    console.log("Rolled-up months:", Array.from(ratesByMonth.keys()));
+
+}).catch(function(error) {
+    console.error("Error loading files:", error);
+});
+
+function ready(geoData, initialMonth) {
+    if (!geoData || !geoData.features) {
+        console.error("Invalid GeoJSON data:", geoData);
+        return;
+    }
+
+    geoData = turf.rewind(geoData, { reverse: true });
+
+    const projection = d3.geoMercator()
+        .fitSize([width, height], geoData);
+
+    const pathGenerator = d3.geoPath().projection(projection);
+
+    // Draw the district paths once
+    svg.selectAll("path")
+        .data(geoData.features)
+        .join("path")
+        .attr("class", "feature q-none")
+        .attr("d", pathGenerator)
+        .append("title");
+
+    svg.selectAll("path")
+        .on("click", function(event, d) {
+            const cd = getGeoJsonBoroCd(d);
+
+            // ignore clicks on districts with no data
+            if (d3.select(this).classed("q-none") && selectedDistrict !== cd) {
+                return;
+            }
+
+            if (selectedDistrict === cd) {
+                resetPanel();
+            } else {
+                selectedDistrict = cd;
+                svg.selectAll(".feature").classed("selected", d => getGeoJsonBoroCd(d) === cd);
+                bringSelectedToFront();
+
+                d3.select("#panelEmpty").style("display", "none");
+                d3.select("#panelContent").style("display", "block");
+
+                const currentIndex = +d3.select("#monthSlider").property("value");
+                const months = Array.from(ratesByMonth.keys()).sort();
+                const trashType = d3.select("#trashDropdown").property("value");
+
+                drawBar(cd, months[currentIndex]);
+                drawTrend(cd, trashType, months[currentIndex]);
+            }
+        })
+        // lift the hovered district so its outline isn't hidden by neighbors
+        .on("mouseenter", function() {
+            d3.select(this).raise();
+        })
+        .on("mouseleave", bringSelectedToFront);
+
+    // Apply colors for the starting month
+    updateMap(initialMonth, "trash");
+    updateLegend("trash");
+    updateSlider("trash");
+
+    // trash dropdown listener
+    d3.select("#trashDropdown").on("change", function() {
+        const trashType = this.value;
+        const currentIndex = +d3.select("#monthSlider").property("value");
+        const currentMonth = Array.from(ratesByMonth.keys()).sort()[currentIndex];
+
+        updateMap(currentMonth, trashType);
+        updateLegend(trashType);
+        updateSlider(trashType);
+        if (selectedDistrict) {
+            drawBar(selectedDistrict, currentMonth);
+            drawTrend(selectedDistrict, trashType, currentMonth);
+        }
+    });
+
+    d3.selectAll("#trendToggle .toggle-btn").on("click", function() {
+        trendWindowMode = d3.select(this).attr("data-mode");
+
+        d3.selectAll("#trendToggle .toggle-btn")
+            .classed("active", function() {
+                return d3.select(this).attr("data-mode") === trendWindowMode;
+            });
+
+        if (selectedDistrict) {
+            const currentIndex = +d3.select("#monthSlider").property("value");
+            const currentMonth = Array.from(ratesByMonth.keys()).sort()[currentIndex];
+            const trashType = d3.select("#trashDropdown").property("value");
+            drawTrend(selectedDistrict, trashType, currentMonth);
+        }
+    });
+}
+
+function bringSelectedToFront() {
+    svg.selectAll(".feature.selected").raise();
+}
+
+function resetPanel() {
+    selectedDistrict = null;
+    svg.selectAll(".feature").classed("selected", false);
+    d3.select("#borocd").text("District details");
+    d3.select("#barTitle").text("");
+    d3.select("#barChart").selectAll("*").remove();
+    d3.select("#trendChart").selectAll("*").remove();
+    d3.select("#trendWrapper").style("display", "none");
+    d3.select("#panelContent").style("display", "none");
+    d3.select("#panelEmpty").style("display", "block");
+}
+
+function getGeoJsonBoroCd(feature) {
+    const p = feature.properties || {};
+    const raw = p.BoroCD ?? p.boro_cd ?? p.borocd ?? p.BOROCD ?? feature.id;
+    const num = parseInt(raw, 10);
+    return isNaN(num) ? "" : String(num);
+}
+
+function updateMap(selectedMonth, trashType) {
+
+    const monthRates = ratesByMonth.get(selectedMonth) || new Map();
+
+    d3.select("h3").text(formatMonth(selectedMonth));
+
+    svg.selectAll("path")
+        .attr("class", function(d) {
+            const cd = getGeoJsonBoroCd(d);
+            const rates = monthRates.get(cd);
+            if (trashType === "trash") {
+                const val = rates ? rates[0] : NaN;
+                const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val < 0.5 ? "trash-q-50" : trash_quantize(val));
+                return "feature " + colorClass + (cd === selectedDistrict ? " selected" : "");
+            }
+            else if (trashType === "recycle") {
+                const val = rates ? rates[1] : NaN;
+                const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val > 0.4 ? "recycle-q-40" : recycle_quantize(val));
+                return "feature " + colorClass + (cd === selectedDistrict ? " selected" : "");
+            }
+            else if (trashType === "compost") {
+                const val = rates ? rates[2] : NaN;
+                const colorClass = (val === undefined || isNaN(val)) ? "q-none" : (val > 0.2 ? "compost-q-20" : compost_quantize(val));
+                return "feature " + colorClass + (cd === selectedDistrict ? " selected" : "");
+            }
+        })
+        .each(function(d) {
+            const cd = getGeoJsonBoroCd(d);
+            const rates = monthRates.get(cd);
+
+            const index = trashType === "trash" ? 0 :
+                        trashType === "recycle" ? 1 : 2;
+
+            const val = rates ? rates[index] : NaN;
+
+            const boroughNames = {
+                1: "Manhattan",
+                2: "Bronx",
+                3: "Brooklyn",
+                4: "Queens",
+                5: "Staten Island"
+            };
+
+            const borough = boroughNames[cd[0]];
+            const district = cd.substring(1);
+
+            const name = `${borough} Community District ${district}`;
+
+            const tooltip = Number.isFinite(val)
+                ? `${name}\n${trashType}: ${(val * 100).toFixed(1)}%`
+                : `${name}\nNo data`;
+
+            d3.select(this).select("title").text(tooltip);
+        });
+
+    bringSelectedToFront();
+}
+
+// Horizontal color strip legend
+function updateLegend(trashType) {
+    const config = {
+        trash: {
+            title: "Share of waste that is trash",
+            classes: ["trash-q-50"].concat(d3.range(10).map(i => `trash-q${i}-10`)),
+            ticks: [[1, "50%"], [6, "75%"], [11, "100%"]]
+        },
+        recycle: {
+            title: "Share of waste that is recycled",
+            classes: d3.range(8).map(i => `recycle-q${i}-8`).concat(["recycle-q-40"]),
+            ticks: [[0, "0%"], [4, "20%"], [8, "40%"]]
+        },
+        compost: {
+            title: "Share of waste that is composted",
+            classes: d3.range(4).map(i => `compost-q${i}-4`).concat(["compost-q-20"]),
+            ticks: [[0, "0%"], [2, "10%"], [4, "20%"]]
+        }
+    };
+
+    const { title, classes, ticks } = config[trashType];
+    const total = 240;
+    const w = total / classes.length;
+
+    svg.selectAll(".legend").remove();
+
+    const g = svg.append("g")
+        .attr("class", "legend")
+        .attr("transform", "translate(20, 24)");
+
+    g.append("text")
+        .attr("y", 0)
+        .text(title)
+        .style("font-size", "12px")
+        .style("font-weight", "600")
+        .attr("fill", "#374151");
+
+    g.selectAll("rect.swatch")
+        .data(classes)
+        .join("rect")
+        .attr("class", d => "swatch " + d)
+        .attr("x", (d, i) => i * w)
+        .attr("y", 8)
+        .attr("width", w)
+        .attr("height", 10);
+
+    ticks.forEach(([k, label]) => {
+        g.append("line")
+            .attr("x1", k * w).attr("x2", k * w)
+            .attr("y1", 18).attr("y2", 23)
+            .attr("stroke", "#9ca3af");
+
+        g.append("text")
+            .attr("x", k * w)
+            .attr("y", 35)
+            .attr("text-anchor", "middle")
+            .text(label)
+            .style("font-size", "11px")
+            .attr("fill", "#6b7280");
+    });
+
+    // No data swatch
+    g.append("rect")
+        .attr("class", "q-none")
+        .attr("x", total + 24)
+        .attr("y", 8)
+        .attr("width", 10)
+        .attr("height", 10)
+        .attr("stroke", "#d1d5db");
+
+    g.append("text")
+        .attr("x", total + 40)
+        .attr("y", 17)
+        .text("No data")
+        .style("font-size", "11px")
+        .attr("fill", "#6b7280");
+}
+
+function updateSlider(trashType) {
+    const slider = d3.select("#monthSlider");
+
+    let color = '#2ecc71';
+
+    if (trashType === "trash") {
+        color = d3.rgb(191, 107, 23);
+    } else if (trashType === "recycle") {
+        color = d3.rgb(70, 152, 247);
+    } else {
+        color = d3.rgb(57, 159, 28);
+    }
+
+    slider.style('--slider-color', color.toString());
+
+    const min = +slider.attr("min");
+    const max = +slider.attr("max");
+    const value = +slider.property("value");
+
+    const progress = ((value - min) / (max - min)) * 100;
+
+    slider.style("--slider-progress", progress + "%");
+}
+
+// Chart axis styling: faint baseline, no tick marks, quiet labels
+function styleAxis(g) {
+    g.select(".domain").attr("stroke", "#d1d5db");
+    g.selectAll(".tick line").remove();
+    g.selectAll(".tick text").attr("fill", "#6b7280").style("font-size", "11px");
+}
+
+// Horizontal gridlines instead of a y-axis line
+function styleGrid(g) {
+    g.select(".domain").remove();
+    g.selectAll(".tick line").attr("stroke", "#e5e7eb");
+    g.selectAll(".tick text").attr("fill", "#6b7280").style("font-size", "11px");
+}
+
+function drawTrend(borocd, trashType, selectedMonth) {
+    const boroughNames = {
+        1: "Manhattan",
+        2: "Bronx",
+        3: "Brooklyn",
+        4: "Queens",
+        5: "Staten Island"
+    };
+    const borough = boroughNames[borocd[0]];
+    const district = borocd.substring(1);
+    d3.select("#borocd").text(`${borough} Community District ${district}`);
+    const wrapper = d3.select("#trendWrapper");
+    const container = d3.select("#trendChart");
+    container.selectAll("*").remove();
+
+    const typeConfig = {
+        trash:   { index: 0, label: "Trash",   color: "rgb(191, 107, 23)", yDomain: [0.5, 1] },
+        recycle: { index: 1, label: "Recycle", color: "rgb(70, 152, 247)", yDomain: [0, 0.4] },
+        compost: { index: 2, label: "Compost", color: "rgb(57, 159, 28)",  yDomain: [0, 0.2] }
+    };
+    const { index, label, color, yDomain } = typeConfig[trashType];
+
+    const parseMonth = parseMonthStr;
+
+    const allMonths = Array.from(ratesByMonth.keys()).sort();
+    const fullSeries = allMonths
+        .map((m, idx) => {
+            const rates = ratesByMonth.get(m)?.get(borocd);
+            return {
+                idx,
+                monthStr: m,
+                date: parseMonth(m),
+                value: rates ? rates[index] : NaN
+            };
+        })
+        .filter(d => d.date !== null);
+
+    if (!fullSeries.some(d => Number.isFinite(d.value))) {
+        wrapper.style("display", "none");
+        return;
+    }
+
+    wrapper.style("display", "block");
+    d3.select("#trendTitle").text(`${label} Share Over Time`);
+
+    // Slice to a 36-month window centered on selectedMonth if toggled
+    let visibleSeries = fullSeries;
+    if (trendWindowMode === "3yr") {
+        const activeIdx = Math.max(0, fullSeries.findIndex(d => d.monthStr === selectedMonth));
+        const halfWindow = 18;
+        let start = Math.max(0, activeIdx - halfWindow);
+        let end = Math.min(fullSeries.length, start + 36);
+        if (end - start < 36) {
+            start = Math.max(0, end - 36);
+        }
+        visibleSeries = fullSeries.slice(start, end);
+    }
+
+    const width = 400, height = 210;
+    const margin = { top: 16, right: 20, bottom: 30, left: 50 };
+
+    const chart = container.append("svg")
+        .attr("width", width)
+        .attr("height", height);
+
+    const x = d3.scaleTime()
+        .domain(d3.extent(visibleSeries, d => d.date))
+        .range([margin.left, width - margin.right]);
+
+    // Fixed Y-axis matching the map quantization ranges
+    const y = d3.scaleLinear()
+        .domain(yDomain)
+        .clamp(true) // Keeps points outside the range inside the plot box
+        .range([height - margin.bottom, margin.top]);
+
+    // Highlight summer months (Jun-Aug) in 3-Yr window mode
+    if (trendWindowMode === "3yr") {
+        const [minDate, maxDate] = x.domain();
+        for (let yr = minDate.getFullYear(); yr <= maxDate.getFullYear(); yr++) {
+            const summerStart = new Date(yr, 0, 1);
+            const summerEnd   = new Date(yr, 1, 1);
+            const x1 = Math.max(margin.left, x(summerStart));
+            const x2 = Math.min(width - margin.right, x(summerEnd));
+            if (x2 > x1) {
+                chart.append("rect")
+                    .attr("x", x1)
+                    .attr("y", margin.top)
+                    .attr("width", x2 - x1)
+                    .attr("height", height - margin.top - margin.bottom)
+                    .attr("fill", "#fef3c7")
+                    .attr("opacity", 0.55);
+            }
+        }
+    }
+
+    // Gridlines (y axis)
+    chart.append("g")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y)
+            .ticks(5)
+            .tickFormat(d3.format(".0%"))
+            .tickSize(-(width - margin.left - margin.right))
+            .tickPadding(8))
+        .call(styleGrid);
+
+    // X-Axis: 6-month ticks in 3-Yr mode, years in All Years mode
+    const xAxis = trendWindowMode === "3yr"
+        ? d3.axisBottom(x).ticks(d3.timeMonth.every(6)).tickFormat(d3.timeFormat("%b '%y"))
+        : d3.axisBottom(x).ticks(6);
+
+    chart.append("g")
+        .attr("transform", `translate(0,${height - margin.bottom})`)
+        .call(xAxis.tickSize(0).tickPadding(8))
+        .call(styleAxis);
+
+    // Monthly trend line
+    const line = d3.line()
+        .defined(d => Number.isFinite(d.value))
+        .x(d => x(d.date))
+        .y(d => y(d.value));
+
+    chart.append("path")
+        .datum(visibleSeries)
+        .attr("fill", "none")
+        .attr("stroke", color)
+        .attr("stroke-width", 1.8)
+        .attr("stroke-linejoin", "round")
+        .attr("d", line);
+
+    // Active month cursor line + dot + value label
+    const activePoint = visibleSeries.find(d => d.monthStr === selectedMonth);
+    if (activePoint) {
+        chart.append("line")
+            .attr("x1", x(activePoint.date))
+            .attr("x2", x(activePoint.date))
+            .attr("y1", margin.top)
+            .attr("y2", height - margin.bottom)
+            .attr("stroke", "#9ca3af")
+            .attr("stroke-dasharray", "3,3");
+
+        if (Number.isFinite(activePoint.value)) {
+            const lx = x(activePoint.date);
+            const ly = y(activePoint.value);
+            const nearRight = lx > width - margin.right - 60;
+
+            chart.append("circle")
+                .attr("cx", lx)
+                .attr("cy", ly)
+                .attr("r", 4.5)
+                .attr("fill", color)
+                .attr("stroke", "#fff")
+                .attr("stroke-width", 1.5);
+
+            chart.append("text")
+                .attr("x", nearRight ? lx - 8 : lx + 8)
+                .attr("y", ly - 10)
+                .attr("text-anchor", nearRight ? "end" : "start")
+                .attr("fill", color)
+                .attr("stroke", "#fff")
+                .attr("stroke-width", 3)
+                .attr("paint-order", "stroke")
+                .style("font-size", "12px")
+                .style("font-weight", "600")
+                .text(`${(activePoint.value * 100).toFixed(1)}%`);
+        }
+    }
+}
+
+function drawBar(borocd, selectedMonth) {
+    const rates = ratesByMonth.get(selectedMonth)?.get(borocd);
+    if (!rates) {
+        d3.select("#barChart").selectAll("*").remove();
+        return;
+    }
+
+    d3.select("#barTitle").text("Waste Composition");
+
+    const data = [
+        { type: "Trash", raw: rates[0], color: "rgb(191, 107, 23)" },
+        { type: "Recycle", raw: rates[1], color: "rgb(70, 152, 247)" },
+        { type: "Compost", raw: rates[2], color: "rgb(57, 159, 28)" }
+    ].map(d => ({ ...d, value: Number.isFinite(d.raw) ? d.raw : 0 }));
+
+    const width = 400, height = 250;
+    const margin = { top: 30, right: 20, bottom: 40, left: 50 };
+
+    d3.select("#barChart").selectAll("*").remove();
+
+    const chart = d3.select("#barChart")
+        .append("svg")
+        .attr("width", width)
+        .attr("height", height);
+
+    const x = d3.scaleBand()
+        .domain(data.map(d => d.type))
+        .range([margin.left, width - margin.right])
+        .padding(0.3);
+
+    const y = d3.scaleLinear()
+        .domain([0, 1])
+        .range([height - margin.bottom, margin.top]);
+
+    // Gridlines
+    chart.append("g")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y)
+            .ticks(5)
+            .tickFormat(d3.format(".0%"))
+            .tickSize(-(width - margin.left - margin.right))
+            .tickPadding(8))
+        .call(styleGrid);
+
+    chart.append("g")
+        .attr("transform", `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x).tickSize(0).tickPadding(8))
+        .call(styleAxis)
+        .call(g => g.selectAll(".tick text").style("font-size", "12px").attr("fill", "#374151"));
+
+    chart.selectAll("rect.bar")
+        .data(data)
+        .join("rect")
+        .attr("class", "bar")
+        .attr("x", d => x(d.type))
+        .attr("y", d => y(d.value))
+        .attr("width", x.bandwidth())
+        .attr("height", d => y(0) - y(d.value))
+        .attr("rx", 4)
+        .attr("fill", d => d.color);
+
+    // Percentage on top of each bar
+    chart.selectAll("text.bar-label")
+        .data(data)
+        .join("text")
+        .attr("class", "bar-label")
+        .attr("x", d => x(d.type) + x.bandwidth() / 2)
+        .attr("y", d => y(d.value) - 7)
+        .attr("text-anchor", "middle")
+        .attr("fill", "#374151")
+        .style("font-size", "12px")
+        .style("font-weight", "600")
+        .text(d => Number.isFinite(d.raw) ? `${(d.raw * 100).toFixed(1)}%` : "No data");
+}
+</script>
+</body>
+</html>
