@@ -175,6 +175,78 @@ h3 {
     margin: 8px 0 20px;
 }
 
+/* Seasonal Xmas Tree callout badge */
+#xmasCallout {
+    display: none;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1.5px solid #14532d;
+    background-color: #14532d;
+    background-image:
+        radial-gradient(#dc2626 2px, transparent 2px),
+        radial-gradient(#dc2626 2px, #14532d 2px);
+    background-size: 16px 16px;
+    background-position: 0 0, 8px 8px;
+    color: #ffffff;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.xmas-star-badge {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(20, 83, 45, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.xmas-callout-body {
+    flex: 1;
+    background: rgba(20, 83, 45, 0.92);
+    padding: 6px 10px;
+    border-radius: 6px;
+}
+
+.xmas-callout-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.xmas-callout-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #fef08a;
+}
+
+.xmas-callout-yoy {
+    font-size: 11px;
+    font-weight: 600;
+    color: #dcfce7;
+}
+
+.xmas-callout-metric {
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 2px;
+    color: #ffffff;
+}
+
+.xmas-callout-sub {
+    font-size: 11.5px;
+    color: #e5e7eb;
+    margin-top: 1px;
+}
+
 /* Trash Color scale */
 .q-none { fill: rgb(241, 241, 234); }
 .trash-q-50  { fill: rgb(251, 231, 211); }
@@ -267,6 +339,7 @@ h3 {
             <div style="margin-top: 16px;">
                 <span id="barTitle" class="panel-title"></span>
                 <div id="barChart"></div>
+                <div id="xmasCallout"></div>
             </div>
         </div>
     </div>
@@ -333,7 +406,7 @@ function formatMonth(str, fmt) {
 }
 
 // Load GeoJSON (and CSV if it exists)
-let ratesByMonth = new Map(); // Structure: Map<Month, Map<BoroCD, TrashRate>>
+let ratesByMonth = new Map(); // Structure: Map<Month, Map<BoroCD, [trash_rate, rec_rate, org_rate, xmas_rate, xmas_tons]>>
 
 Promise.all([
     d3.json("js/nyc.geojson"),
@@ -353,7 +426,8 @@ Promise.all([
             const trash_rate = trash === 0 ? NaN : trash/total;
             const rec_rate = (paper === 0 && mgp === 0) ? NaN : (paper+mgp)/total;
             const org_rate = org === 0 ? NaN : org/total;
-            return [trash_rate, rec_rate, org_rate, xmas/total];
+            const xmas_rate = total === 0 ? NaN : xmas/total;
+            return [trash_rate, rec_rate, org_rate, xmas_rate, xmas];
         },
         r => String(r.MONTH).trim(), // Outer key: Month
         r => String(r.BOROUGH_ID).trim() + String(r.COMMUNITYDISTRICT).trim().padStart(2, "0") // Inner key: BoroCD
@@ -523,6 +597,7 @@ function resetPanel() {
     d3.select("#borocd").text("District details");
     d3.select("#barTitle").text("");
     d3.select("#barChart").selectAll("*").remove();
+    d3.select("#xmasCallout").style("display", "none").html("");
     d3.select("#trendChart").selectAll("*").remove();
     d3.select("#trendWrapper").style("display", "none");
     d3.select("#panelContent").style("display", "none");
@@ -880,8 +955,11 @@ function drawTrend(borocd, trashType, selectedMonth) {
 
 function drawBar(borocd, selectedMonth) {
     const rates = ratesByMonth.get(selectedMonth)?.get(borocd);
+    const callout = d3.select("#xmasCallout");
+
     if (!rates) {
         d3.select("#barChart").selectAll("*").remove();
+        callout.style("display", "none").html("");
         return;
     }
 
@@ -893,8 +971,8 @@ function drawBar(borocd, selectedMonth) {
         { type: "Compost", raw: rates[2], color: "rgb(57, 159, 28)" }
     ].map(d => ({ ...d, value: Number.isFinite(d.raw) ? d.raw : 0 }));
 
-    const width = 400, height = 250;
-    const margin = { top: 30, right: 20, bottom: 40, left: 50 };
+    const width = 400, height = 230;
+    const margin = { top: 26, right: 20, bottom: 36, left: 50 };
 
     d3.select("#barChart").selectAll("*").remove();
 
@@ -951,6 +1029,59 @@ function drawBar(borocd, selectedMonth) {
         .style("font-size", "12px")
         .style("font-weight", "600")
         .text(d => Number.isFinite(d.raw) ? `${(d.raw * 100).toFixed(1)}%` : "No data");
+
+    // Seasonal Christmas Tree callout card in January when XMASTREETONS > 0
+    const parsedDate = parseMonthStr(selectedMonth);
+    const isJanuary = parsedDate && parsedDate.getMonth() === 0;
+    const xmasRate = rates[3];
+    const xmasTons = rates[4];
+
+    if (isJanuary && Number.isFinite(xmasTons) && xmasTons > 0) {
+        // Look up previous January for YoY comparison if available
+        const prevJanStr = `${parsedDate.getFullYear() - 1}-01`;
+        let prevJanTons = NaN;
+        for (const [mKey, districtMap] of ratesByMonth.entries()) {
+            const d = parseMonthStr(mKey);
+            if (d && d.getFullYear() === parsedDate.getFullYear() - 1 && d.getMonth() === 0) {
+                const prevRates = districtMap.get(borocd);
+                if (prevRates && Number.isFinite(prevRates[4]) && prevRates[4] > 0) {
+                    prevJanTons = prevRates[4];
+                }
+                break;
+            }
+        }
+
+        let yoyText = "";
+        if (Number.isFinite(prevJanTons)) {
+            const pctChange = ((xmasTons - prevJanTons) / prevJanTons) * 100;
+            const sign = pctChange >= 0 ? "+" : "";
+            yoyText = `${sign}${pctChange.toFixed(0)}% vs. Jan ${parsedDate.getFullYear() - 1}`;
+        }
+
+        const pctShare = (xmasRate * 100).toFixed(2);
+        const formattedTons = xmasTons.toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+        callout
+            .style("display", "flex")
+            .html(`
+                <div class="xmas-star-badge" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24">
+                        <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"
+                                 fill="#eab308" stroke="#fef08a" stroke-width="1"/>
+                    </svg>
+                </div>
+                <div class="xmas-callout-body">
+                    <div class="xmas-callout-header">
+                        <span class="xmas-callout-title">Curbside Xmas Trees</span>
+                        ${yoyText ? `<span class="xmas-callout-yoy">${yoyText}</span>` : ""}
+                    </div>
+                    <div class="xmas-callout-metric">${formattedTons} tons collected</div>
+                    <div class="xmas-callout-sub">${pctShare}% of total monthly waste</div>
+                </div>
+            `);
+    } else {
+        callout.style("display", "none").html("");
+    }
 }
 </script>
 </body>
